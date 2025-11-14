@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Form Kehadiran Siswa (Dinamis + Ringkasan Perorangan)</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f4f9; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+        .container { background-color: #ffffff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); width: 100%; max-width: 600px; margin-bottom: 20px; }
+        h1 { color: #333; text-align: center; margin-bottom: 25px; }
+        
+        /* Area untuk menambah siswa baru */
+        #add-student-area { display: flex; margin-bottom: 20px; padding: 10px; background-color: #e9f7ef; border-radius: 5px; border: 1px dashed #28a745; }
+        #add-student-area input[type="text"] { flex-grow: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px; margin-right: 10px; }
+        #add-student-area button { padding: 8px 15px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; }
+
+        .student-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
+        .student-name { font-weight: bold; flex-grow: 1; display: flex; align-items: center;}
+        
+        /* Gaya untuk Tombol Hapus Kecil */
+        .remove-btn { 
+            margin-left: 10px; 
+            background-color: #f8d7da; 
+            border: 1px solid #f5c6cb; 
+            color: #721c24; 
+            cursor: pointer; 
+            font-size: 0.8em; 
+            font-weight: bold;
+            line-height: 1; 
+            padding: 3px 6px; 
+            border-radius: 3px;
+        }
+        .remove-btn:hover { background-color: #f5b7bd; }
+
+        .status-options label { margin-right: 15px; cursor: pointer; font-size: 0.9em; }
+        button[type="button"].submit-btn { width: 100%; padding: 12px; background-color: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; margin-top: 20px; transition: background-color 0.3s ease; }
+        button[type="button"].submit-btn:hover { background-color: #0056b3; }
+        
+        /* Gaya untuk Area Riwayat dan Ringkasan */
+        #history-area { margin-top: 20px; padding: 20px; background-color: #ffffff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05); width: 100%; max-width: 600px; }
+        #history-area h2 { margin-top: 0; color: #007bff; border-bottom: 2px solid #007bff; padding-bottom: 5px; margin-bottom: 15px;}
+        .day-record { border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 5px; background-color: #f9f9f9; }
+        .clear-btn { background-color: #dc3545; color: white; border: none; padding: 8px; border-radius: 4px; cursor: pointer; float: right; margin-left: 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9em; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #e9ecef; }
+
+        /* Gaya Ringkasan Perorangan */
+        #summary-table { width: 100%; margin-bottom: 20px; text-align: center; border-collapse: collapse; }
+        #summary-table th, #summary-table td { border: 1px solid #ccc; padding: 8px 5px; font-size: 0.9em; }
+        #summary-table th { background-color: #e9ecef; }
+        .hadir { color: #28a745; font-weight: bold; }
+        .sakit { color: #ffc107; font-weight: bold; }
+        .izin { color: #17a2b8; font-weight: bold; }
+        .alpa { color: #dc3545; font-weight: bold; }
+    </style>
+</head>
+<body onload="loadStudents(); displayHistory();">
+
+<div class="container">
+    <h1>📝 Kehadiran Siswa Ekstrakulikuler C.I.T</h1>
+
+    <h2>Tambah Siswa Baru</h2>
+    <div id="add-student-area">
+        <input type="text" id="newStudentName" placeholder="Nama Siswa Baru" required>
+        <button onclick="addStudent()">Tambah Siswa</button>
+    </div>
+    
+    <hr>
+    
+    <h2>Form Kehadiran Harian</h2>
+    <form id="kehadiranForm">
+        <div style="margin-bottom: 20px;">
+            <label for="tanggal">Tanggal:</label>
+            <input type="date" id="tanggal" name="tanggal" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px; width: 100%; box-sizing: border-box;">
+        </div>
+        
+        <div id="studentListContainer">
+            <p>Memuat daftar siswa...</p>
+        </div>
+
+        <button type="button" class="submit-btn" onclick="simpanData()">Simpan Data Kehadiran</button>
+    </form>
+</div>
+
+<div id="history-area">
+    <h2>Riwayat Data Kehadiran <button class="clear-btn" onclick="clearHistory()">Hapus Riwayat Harian</button></h2>
+    
+    <div id="summaryContainer">
+        </div>
+
+    <div id="dataHistory">
+        <p>Tidak ada riwayat kehadiran yang ditemukan.</p>
+    </div>
+</div>
+
+<script>
+    const ATTENDANCE_KEY = 'attendanceHistory';
+    const STUDENTS_KEY = 'studentList';
+
+    // Daftar Siswa Default
+    const defaultStudents = [
+        { id: 1, nama: "Akbar Ramadhan Raharja" },
+        { id: 2, nama: "Arik Majid Aditya" },
+        { id: 3, nama: "Deynar Jaya Karana" }
+    ];
+
+    let currentStudents = [];
+
+    // --- FUNGSI PENGELOLA SISWA ---
+
+    function loadStudents() {
+        const storedStudents = localStorage.getItem(STUDENTS_KEY);
+        if (storedStudents) {
+            currentStudents = JSON.parse(storedStudents);
+        } else {
+            currentStudents = defaultStudents;
+            saveStudents(); 
+        }
+        renderStudentList();
+    }
+
+    function saveStudents() {
+        localStorage.setItem(STUDENTS_KEY, JSON.stringify(currentStudents));
+    }
+
+    function addStudent() {
+        const inputElement = document.getElementById('newStudentName');
+        let newName = inputElement.value.trim();
+
+        if (newName === "") {
+            alert("Nama siswa tidak boleh kosong.");
+            return;
+        }
+        
+        const newId = currentStudents.length > 0 ? Math.max(...currentStudents.map(s => s.id)) + 1 : 1;
+
+        currentStudents.push({
+            id: newId,
+            nama: newName
+        });
+
+        saveStudents();
+        renderStudentList();
+        inputElement.value = '';
+        alert(`Siswa "${newName}" berhasil ditambahkan!`);
+    }
+
+    function removeStudent(id) {
+        if (confirm("Apakah Anda yakin ingin menghapus siswa ini? Data kehadiran lama TIDAK akan terpengaruh.")) {
+             currentStudents = currentStudents.filter(siswa => siswa.id !== id);
+             saveStudents();
+             renderStudentList();
+             // BUG FIX: Panggil displayHistory untuk memperbarui Ringkasan setelah siswa dihapus
+             displayHistory(); 
+             alert("Siswa telah dihapus dari daftar saat ini.");
+        }
+    }
+
+    function renderStudentList() {
+        const container = document.getElementById('studentListContainer');
+        let htmlContent = '';
+
+        if (currentStudents.length === 0) {
+            container.innerHTML = "<p>Tidak ada siswa di daftar. Silakan tambahkan siswa di atas.</p>";
+            return;
+        }
+
+        currentStudents.forEach((siswa, index) => {
+            const radioName = 'kehadiran_' + siswa.id; 
+            
+            htmlContent += `
+                <div class="student-row">
+                    <span class="student-name">
+                        ${index + 1}. ${siswa.nama} 
+                        <button class="remove-btn" type="button" onclick="removeStudent(${siswa.id})">X</button>
+                    </span>
+                    <div class="status-options">
+                        <label><input type="radio" name="${radioName}" value="Hadir" required> Hadir</label>
+                        <label><input type="radio" name="${radioName}" value="Sakit"> Sakit</label>
+                        <label><input type="radio" name="${radioName}" value="Izin"> Izin</label>
+                        <label><input type="radio" name="${radioName}" value="Alpa"> Alpa</label>
+                    </div>
+                </div>
+            `;
+        });
+
+        container.innerHTML = htmlContent;
+    }
+
+
+    // --- FUNGSI PENGELOLA KEHADIRAN & RINGKASAN BARU ---
+
+    // FUNGSI BARU: Menghitung Total Kehadiran Perorangan
+    function calculateSummary(history) {
+        let summary = {};
+
+        // 1. Inisialisasi ringkasan berdasarkan daftar siswa saat ini
+        currentStudents.forEach(siswa => {
+            summary[siswa.id] = {
+                name: siswa.nama,
+                Hadir: 0,
+                Sakit: 0,
+                Izin: 0,
+                Alpa: 0
+            };
+        });
+
+        // 2. Iterasi riwayat dan tambahkan status per ID siswa
+        history.forEach(dayRecord => {
+            dayRecord.records.forEach(studentRecord => {
+                const studentId = studentRecord.id;
+                const status = studentRecord.status;
+                
+                // Pastikan status adalah salah satu yang valid
+                if (!['Hadir', 'Sakit', 'Izin', 'Alpa'].includes(status)) {
+                    return; 
+                }
+
+                if (summary[studentId]) {
+                    // Siswa masih ada di currentStudents
+                    summary[studentId][status]++;
+                } else {
+                    // Siswa sudah dihapus dari daftar currentStudents, inisialisasi entri sementara jika belum ada
+                    if (!summary[studentId]) {
+                         summary[studentId] = {
+                            // Gunakan nama dari record riwayat, tambahkan "(Dihapus)"
+                            name: studentRecord.name + " (Dihapus)",
+                            Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0
+                         };
+                    }
+                    // BUG FIX: Sekarang hitung kehadiran untuk siswa yang dihapus
+                    summary[studentId][status]++;
+                }
+            });
+        });
+
+        // Konversi objek ringkasan ke array untuk mempermudah iterasi di HTML
+        return Object.values(summary);
+    }
+    
+    // FUNGSI BARU: Menampilkan Ringkasan Perorangan
+    function renderSummary(summaryArray) {
+        const container = document.getElementById('summaryContainer');
+        
+        // Cek apakah array ringkasan kosong
+        if (summaryArray.length === 0) {
+            container.innerHTML = '';
+            return;
+        }
+
+        // Cek apakah ada record kehadiran sama sekali
+        let totalRecords = summaryArray.reduce((acc, current) => acc + current.Hadir + current.Sakit + current.Izin + current.Alpa, 0);
+
+        if (totalRecords === 0) {
+            container.innerHTML = '';
+            return;
+        }
+
+
+        let htmlSummary = `
+            <h3>📊 Ringkasan Total Kehadiran Perorangan:</h3>
+            <table id="summary-table">
+                <tr>
+                    <th>Nama Siswa</th>
+                    <th class="hadir">Hadir</th>
+                    <th class="sakit">Sakit</th>
+                    <th class="izin">Izin</th>
+                    <th class="alpa">Alpa</th>
+                </tr>
+        `;
+        
+        summaryArray.forEach(siswa => {
+            htmlSummary += `
+                <tr>
+                    <td style="text-align: left; font-weight: bold;">${siswa.name}</td>
+                    <td class="hadir">${siswa.Hadir}</td>
+                    <td class="sakit">${siswa.Sakit}</td>
+                    <td class="izin">${siswa.Izin}</td>
+                    <td class="alpa">${siswa.Alpa}</td>
+                </tr>
+            `;
+        });
+
+        htmlSummary += `</table><hr style="margin-top: 20px;">`;
+        
+        container.innerHTML = htmlSummary;
+    }
+
+
+    function simpanData() {
+        const form = document.getElementById('kehadiranForm');
+        const tanggal = form.elements['tanggal'].value;
+        
+        if (!tanggal) {
+            alert("Mohon isi Tanggal terlebih dahulu.");
+            return;
+        }
+
+        let attendanceRecord = {
+            date: tanggal,
+            records: []
+        };
+        let semuaTerisi = true;
+
+        currentStudents.forEach(siswa => {
+            const inputName = 'kehadiran_' + siswa.id;
+            const selectedRadio = form.elements[inputName];
+            const selectedStatus = selectedRadio ? selectedRadio.value : '';
+
+            if (selectedStatus === '') {
+                semuaTerisi = false;
+            }
+
+            attendanceRecord.records.push({
+                id: siswa.id,
+                name: siswa.nama, 
+                status: selectedStatus
+            });
+        });
+
+        if (!semuaTerisi) {
+             alert("Mohon lengkapi semua Status Kehadiran.");
+             return;
+        }
+
+        let history = JSON.parse(localStorage.getItem(ATTENDANCE_KEY) || '[]');
+        
+        const isDuplicate = history.some(record => record.date === tanggal);
+        if (isDuplicate) {
+            alert(`Kehadiran untuk tanggal ${tanggal} sudah pernah disimpan.`);
+            return;
+        }
+
+        history.push(attendanceRecord);
+        localStorage.setItem(ATTENDANCE_KEY, JSON.stringify(history));
+
+        alert(`Data kehadiran tanggal ${tanggal} berhasil disimpan!`);
+
+        form.reset();
+        displayHistory();
+    }
+
+    function displayHistory() {
+        const historyArea = document.getElementById('dataHistory');
+        const history = JSON.parse(localStorage.getItem(ATTENDANCE_KEY) || '[]');
+
+        // 1. Hitung dan tampilkan ringkasan perorangan
+        const summary = calculateSummary(history);
+        renderSummary(summary); 
+
+        if (history.length === 0) {
+            historyArea.innerHTML = "<p>Tidak ada riwayat kehadiran yang ditemukan.</p>";
+            return;
+        }
+
+        let historyHTML = '';
+        
+        for (let i = history.length - 1; i >= 0; i--) {
+            const record = history[i];
+
+            let tableHTML = `<table>
+                <tr><th>No.</th><th>Nama Siswa</th><th>Status Kehadiran</th></tr>`;
+            
+            record.records.forEach((siswa, index) => {
+                tableHTML += `<tr>
+                    <td>${index + 1}.</td>
+                    <td>${siswa.name}</td>
+                    <td><strong class="${siswa.status.toLowerCase()}">${siswa.status}</strong></td>
+                </tr>`;
+            });
+
+            tableHTML += `</table>`;
+
+            historyHTML += `
+                <div class="day-record">
+                    <h3>Kehadiran Tanggal: ${record.date}</h3>
+                    ${tableHTML}
+                </div>
+            `;
+        }
+
+        historyArea.innerHTML = historyHTML;
+    }
+
+    function clearHistory() {
+        if (confirm("Apakah Anda yakin ingin menghapus SEMUA riwayat kehadiran harian?")) {
+            localStorage.removeItem(ATTENDANCE_KEY);
+            displayHistory(); 
+            alert("Semua riwayat kehadiran harian telah dihapus.");
+        }
+    }
+</script>
+</body>
+</html>
